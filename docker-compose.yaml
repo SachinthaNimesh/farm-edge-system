@@ -1,0 +1,49 @@
+
+
+services:
+  # Cloud API - The "distant" cloud service
+  cloud-api:
+    build: ./cloud-api
+    container_name: farm-cloud-api
+    ports:
+      - "9000:9000"
+    networks:
+      - farm-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:9000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+  # Edge Gateway - The local brain
+  edge-gateway:
+    build: ./edge-gateway
+    container_name: farm-edge-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - CLOUD_URL=http://cloud-api:9000
+    depends_on:
+      - cloud-api
+    networks:
+      - farm-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # Sensor Simulator - The field devices
+  sensor-simulator:
+    build: ./sensor-simulator
+    container_name: farm-sensors
+    environment:
+      - GATEWAY_URL=http://edge-gateway:8080
+      - SENSOR_COUNT=10
+    depends_on:
+      - edge-gateway
+    networks:
+      - farm-network
+
+networks:
+  farm-network:
+    driver: bridge
